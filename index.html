@@ -319,97 +319,68 @@
                             </button>
                         </div>
 
-                        <div id="controller-template" class="hidden">
-                            <div class="controller-item flex items-center space-x-3 p-4 bg-joy-paper rounded-xl border-2 border-joy-outline">
-                                <select class="flex-1 rounded-lg border-2 border-joy-outline bg-joy-panel text-joy-ink font-semibold h-11 px-3 py-2 appearance-none bg-[url(\"data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%23FF2E97' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M6 8l4 4 4-4'/%3e%3c/svg%3e\")] bg-[right_0.6rem_center] bg-no-repeat pr-9" name="modelo[]" required>
-                                    <option value="" selected disabled>Selecione o modelo</option>
-                                    <option value="PS5">PlayStation 5</option>
-                                    <option value="PS4">PlayStation 4</option>
-                                    <option value="XboxOne">Xbox One</option>
-                                    <option value="XboxSeries">Xbox Series S/X</option>
-                                    <option value="Outro">Outro</option>
-                                </select>
-                                <button type="button" class="remove-controller text-joy-pink hover:scale-110 transition-transform p-1" title="Remover">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" viewBox="0 0 20 20" fill="currentColor">
-                                        <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" />
-                                    </svg>
-                                </button>
+                        <!-- Um cartão por controle. Os preços vêm de js/orcamento-calculator.js. -->
+                        <template id="controller-template">
+                            <div class="controller-item p-4 bg-joy-paper rounded-xl border-2 border-joy-outline space-y-3">
+                                <div class="flex items-center space-x-3">
+                                    <select name="modelo[]" aria-label="Modelo do controle" class="flex-1 min-w-0 rounded-lg border-2 border-joy-outline bg-joy-panel text-joy-ink font-semibold h-11 px-3 py-2">
+                                        <option value="" selected disabled>Selecione o modelo</option>
+                                        <option value="PS5">PlayStation 5</option>
+                                        <option value="PS5Edge">DualSense Edge (PS5)</option>
+                                        <option value="PS4">PlayStation 4</option>
+                                        <option value="XboxOne">Xbox One</option>
+                                        <option value="XboxSeries">Xbox Series S/X</option>
+                                        <option value="Outro">Outro</option>
+                                    </select>
+                                    <button type="button" class="remove-controller text-joy-pink hover:scale-110 transition-transform p-1" title="Remover">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" /></svg>
+                                    </button>
+                                </div>
+                                <p class="font-mono text-xs uppercase tracking-widest text-joy-muted pt-1">selecione as peças deste controle</p>
+                                <div data-peca="analogicoOriginal" class="part-row flex flex-wrap items-center justify-between gap-3 p-4 bg-joy-panel rounded-xl border-2 border-joy-line">
+                                    <label class="flex items-center cursor-pointer">
+                                        <input type="checkbox" class="h-5 w-5 shrink-0 rounded border-2 border-joy-outline cursor-pointer">
+                                        <span class="ml-3 font-bold">Analógico Original <span class="preco block font-mono text-sm text-joy-pink font-bold"></span></span>
+                                    </label>
+                                    <div class="flex items-center">
+                                        <button type="button" class="number-btn w-10 h-10 flex items-center justify-center bg-joy-panel border-2 border-joy-outline rounded-l-lg hover:bg-joy-yellow hover:text-[#17181C] transition-colors font-bold" data-action="decrement" aria-label="Menos Analógico Original">−</button>
+                                        <input type="number" aria-label="Quantidade de Analógico Original" class="w-14 text-center border-t-2 border-b-2 border-joy-outline bg-joy-panel text-joy-ink h-10 font-mono font-bold" min="0" max="2" value="0" inputmode="numeric" style="-moz-appearance: textfield; appearance: textfield; padding: 0; text-align: center;">
+                                        <button type="button" class="number-btn w-10 h-10 flex items-center justify-center bg-joy-panel border-2 border-joy-outline rounded-r-lg hover:bg-joy-yellow hover:text-[#17181C] transition-colors font-bold" data-action="increment" aria-label="Mais Analógico Original">+</button>
+                                    </div>
+                                </div>
+                                <div data-peca="analogicoMagnetico" class="part-row flex flex-wrap items-center justify-between gap-3 p-4 bg-joy-panel rounded-xl border-2 border-joy-line">
+                                    <label class="flex items-center cursor-pointer">
+                                        <input type="checkbox" class="h-5 w-5 shrink-0 rounded border-2 border-joy-outline cursor-pointer">
+                                        <span class="ml-3 font-bold">Analógico Magnético <span class="preco block font-mono text-sm text-joy-pink font-bold"></span></span>
+                                    </label>
+                                    <div class="flex items-center">
+                                        <button type="button" class="number-btn w-10 h-10 flex items-center justify-center bg-joy-panel border-2 border-joy-outline rounded-l-lg hover:bg-joy-yellow hover:text-[#17181C] transition-colors font-bold" data-action="decrement" aria-label="Menos Analógico Magnético">−</button>
+                                        <input type="number" aria-label="Quantidade de Analógico Magnético" class="w-14 text-center border-t-2 border-b-2 border-joy-outline bg-joy-panel text-joy-ink h-10 font-mono font-bold" min="0" max="2" value="0" inputmode="numeric" style="-moz-appearance: textfield; appearance: textfield; padding: 0; text-align: center;">
+                                        <button type="button" class="number-btn w-10 h-10 flex items-center justify-center bg-joy-panel border-2 border-joy-outline rounded-r-lg hover:bg-joy-yellow hover:text-[#17181C] transition-colors font-bold" data-action="increment" aria-label="Mais Analógico Magnético">+</button>
+                                    </div>
+                                </div>
+                                <div data-peca="conectorCarga" class="part-row p-4 bg-joy-panel rounded-xl border-2 border-joy-line" hidden>
+                                    <label class="flex items-center cursor-pointer">
+                                        <input type="checkbox" class="h-5 w-5 shrink-0 rounded border-2 border-joy-outline cursor-pointer">
+                                        <span class="ml-3 font-bold">Conector de Carga <span class="preco font-mono text-joy-pink font-bold"></span></span>
+                                    </label>
+                                </div>
+                                <div data-peca="membranaBotoes" class="part-row p-4 bg-joy-panel rounded-xl border-2 border-joy-line">
+                                    <label class="flex items-center cursor-pointer">
+                                        <input type="checkbox" class="h-5 w-5 shrink-0 rounded border-2 border-joy-outline cursor-pointer">
+                                        <span class="ml-3 font-bold">Demais Botões <span class="preco font-mono text-joy-pink font-bold"></span></span>
+                                    </label>
+                                    <p class="font-mono text-xs text-joy-muted mt-2 ml-8">* o valor pode variar dependendo da peça. consulte-nos.</p>
+                                </div>
+                                <div data-peca="bateria" class="part-row p-4 bg-joy-panel rounded-xl border-2 border-joy-line">
+                                    <label class="flex items-center cursor-pointer">
+                                        <input type="checkbox" class="h-5 w-5 shrink-0 rounded border-2 border-joy-outline cursor-pointer">
+                                        <span class="ml-3 font-bold">Bateria <span class="preco font-mono text-joy-pink font-bold"></span></span>
+                                    </label>
+                                    <p class="font-mono text-xs text-joy-muted mt-2 ml-8">* Xbox One e Series S/X usam pilhas AA (não possuem bateria interna)</p>
+                                </div>
                             </div>
-                        </div>
-
-                        <div class="controller-item flex items-center space-x-3 p-4 bg-joy-paper rounded-xl border-2 border-joy-outline">
-                            <select class="flex-1 rounded-lg border-2 border-joy-outline bg-joy-panel text-joy-ink font-semibold h-11 px-3 py-2 appearance-none bg-[url(\"data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%23FF2E97' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M6 8l4 4 4-4'/%3e%3c/svg%3e\")] bg-[right_0.6rem_center] bg-no-repeat pr-9" name="modelo[]" required>
-                                <option value="" selected disabled>Selecione o modelo</option>
-                                <option value="PS5">PlayStation 5</option>
-                                <option value="PS4">PlayStation 4</option>
-                                <option value="XboxOne">Xbox One</option>
-                                <option value="XboxSeries">Xbox Series S/X</option>
-                                <option value="Outro">Outro</option>
-                            </select>
-                            <button type="button" class="remove-controller text-joy-pink hover:scale-110 transition-transform p-1" title="Remover">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" viewBox="0 0 20 20" fill="currentColor">
-                                    <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" />
-                                </svg>
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="space-y-4 pt-8 border-t-[3px] border-dashed border-joy-line">
-                        <div class="mb-4">
-                            <h5 class="font-display font-extrabold text-2xl flex items-center gap-2">
-                                <span class="w-3 h-3 rounded-full bg-joy-cyan inline-block"></span>
-                                Peças
-                            </h5>
-                            <p class="font-mono text-xs uppercase tracking-widest text-joy-muted mt-1">selecione as peças necessárias</p>
-                        </div>
-
-                        <div class="part-row flex items-center justify-between gap-4 p-4 bg-joy-paper rounded-xl border-2 border-joy-line">
-                            <div class="flex items-center">
-                                <input type="checkbox" id="analogicoOriginal" class="h-5 w-5 rounded border-2 border-joy-outline cursor-pointer">
-                                <label for="analogicoOriginal" class="ml-3 font-bold cursor-pointer">
-                                    Analógico Original <span class="font-mono text-joy-pink font-bold">R$ 20,00</span> <span class="font-mono text-xs text-joy-muted">(cada)</span>
-                                </label>
-                            </div>
-                            <div class="flex items-center">
-                                <button type="button" class="number-btn w-10 h-10 flex items-center justify-center bg-joy-panel border-2 border-joy-outline rounded-l-lg hover:bg-joy-yellow hover:text-[#17181C] transition-colors font-bold" data-target="analogicoOriginal" data-action="decrement">−</button>
-                                <input type="number" class="w-14 text-center border-t-2 border-b-2 border-joy-outline bg-joy-panel text-joy-ink h-10 font-mono font-bold" min="0" value="0" data-target="analogicoOriginal" inputmode="numeric" pattern="[0-9]*" style="-moz-appearance: textfield; appearance: textfield; padding: 0; text-align: center;">
-                                <button type="button" class="number-btn w-10 h-10 flex items-center justify-center bg-joy-panel border-2 border-joy-outline rounded-r-lg hover:bg-joy-yellow hover:text-[#17181C] transition-colors font-bold" data-target="analogicoOriginal" data-action="increment">+</button>
-                            </div>
-                        </div>
-
-                        <div class="part-row flex items-center justify-between gap-4 p-4 bg-joy-paper rounded-xl border-2 border-joy-line">
-                            <div class="flex items-center">
-                                <input type="checkbox" id="analogicoMagnetico" class="h-5 w-5 rounded border-2 border-joy-outline cursor-pointer">
-                                <label for="analogicoMagnetico" class="ml-3 font-bold cursor-pointer">
-                                    Analógico Magnético <span class="font-mono text-joy-pink font-bold">R$ 35,00</span> <span class="font-mono text-xs text-joy-muted">(cada)</span>
-                                </label>
-                            </div>
-                            <div class="flex items-center">
-                                <button type="button" class="number-btn w-10 h-10 flex items-center justify-center bg-joy-panel border-2 border-joy-outline rounded-l-lg hover:bg-joy-yellow hover:text-[#17181C] transition-colors font-bold" data-target="analogicoMagnetico" data-action="decrement">−</button>
-                                <input type="number" class="w-14 text-center border-t-2 border-b-2 border-joy-outline bg-joy-panel text-joy-ink h-10 font-mono font-bold" value="0" data-target="analogicoMagnetico" inputmode="numeric" pattern="[0-9]*" style="-moz-appearance: textfield; appearance: textfield; padding: 0; text-align: center;">
-                                <button type="button" class="number-btn w-10 h-10 flex items-center justify-center bg-joy-panel border-2 border-joy-outline rounded-r-lg hover:bg-joy-yellow hover:text-[#17181C] transition-colors font-bold" data-target="analogicoMagnetico" data-action="increment">+</button>
-                            </div>
-                        </div>
-
-                        <div class="part-row p-4 bg-joy-paper rounded-xl border-2 border-joy-line">
-                            <div class="flex items-center">
-                                <input type="checkbox" id="membranaBotoes" class="h-5 w-5 rounded border-2 border-joy-outline cursor-pointer">
-                                <label for="membranaBotoes" class="ml-3 font-bold cursor-pointer">
-                                    Demais Botões <span class="font-mono text-joy-pink font-bold">R$ 25,00</span>
-                                </label>
-                            </div>
-                            <p class="font-mono text-xs text-joy-muted mt-2 ml-8">* o valor pode variar dependendo da peça. consulte-nos.</p>
-                        </div>
-
-                        <div class="part-row p-4 bg-joy-paper rounded-xl border-2 border-joy-line">
-                            <div class="flex items-center">
-                                <input type="checkbox" id="bateria" class="h-5 w-5 rounded border-2 border-joy-outline cursor-pointer">
-                                <label for="bateria" class="ml-3 font-bold cursor-pointer">
-                                    Bateria <span class="font-mono text-joy-pink font-bold">R$ 40,00</span>
-                                </label>
-                            </div>
-                            <p class="font-mono text-xs text-joy-muted mt-2 ml-8">* Xbox One e Series S/X usam pilhas AA (não possuem bateria interna)</p>
-                        </div>
+                        </template>
                     </div>
 
                     <div class="pt-8 border-t-[3px] border-dashed border-joy-line">
@@ -422,11 +393,10 @@
                                     <label class="font-bold">Mão de Obra Básica</label>
                                 </div>
                                 <div class="text-right">
-                                    <span id="labor-price" class="font-mono font-bold text-xl text-joy-yellow">R$ 60,00</span>
-                                    <p class="font-mono text-xs text-white/70 mt-1">(R$ 70 para PS5)</p>
+                                    <span id="labor-price" class="font-mono font-bold text-xl text-joy-yellow"></span>
                                 </div>
                             </div>
-                            <p class="font-mono text-xs text-white/70 ml-9">inclui: limpeza, testes e diagnóstico detalhado</p>
+                            <p class="font-mono text-xs text-white/70 ml-9">inclui: limpeza, testes e diagnóstico detalhado. já inclusa no preço dos analógicos e do conector de carga.</p>
                         </div>
                     </div>
 
@@ -442,7 +412,7 @@
                             <svg class="w-7 h-7 text-joy-cyan" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
                             </svg>
-                            <span id="total-orcamento" class="font-mono text-4xl sm:text-5xl font-bold text-joy-yellow">R$ 60,00</span>
+                            <span id="total-orcamento" class="font-mono text-4xl sm:text-5xl font-bold text-joy-yellow"></span>
                         </div>
                     </div>
 
@@ -780,7 +750,8 @@
             });
         });
     </script>
-    <script src="js/orcamento-calculator.js"></script>
+    <!-- O id evita que render-products.js carregue a calculadora de novo. -->
+    <script id="orcamento-calculator" src="js/orcamento-calculator.js?v=3"></script>
     <script src="render-products.js"></script>
 </body>
 

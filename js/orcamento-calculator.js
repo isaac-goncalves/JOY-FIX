@@ -1,20 +1,32 @@
 /**
- * JoyFix - Orçamento Calculator Component
- * Componentized calculator with fixed logic and improved UI
- * @version 2.1
+ * JoyFix - Calculadora de orçamento
+ *
+ * PRECOS é a única fonte de preços do site: as etiquetas, o total e a
+ * mensagem do WhatsApp saem todos daqui.
  */
-
 (function () {
   'use strict';
 
-  // State management
-  const STATE = {
-    initialized: false,
-    total: 0,
-    baseLabor: 60, // Default labor cost
-    laborPS5: 70,  // PS5 labor cost
-    controllers: [],
-    prices: {
+  const PRECOS = {
+    // Preço final ao cliente, com a mão de obra já inclusa, por quantidade.
+    // O que está no modelo vale por cima do padrão.
+    finais: {
+      analogicoOriginal: {
+        padrao: { 1: 80 },
+        XboxSeries: { 1: 90 },
+        PS5Edge: { 2: 160 },
+      },
+      analogicoMagnetico: {
+        padrao: { 2: 180 },
+        PS5Edge: { 2: 200 },
+      },
+      conectorCarga: {
+        PS4: { 1: 70 },
+      },
+    },
+    // O que não tem preço final é cobrado como peça + mão de obra.
+    maoDeObra: { padrao: 60, PS5: 70, PS5Edge: 70 },
+    pecas: {
       analogicoOriginal: 20,
       analogicoMagnetico: 35,
       membranaBotoes: 25,
@@ -22,261 +34,243 @@
     },
   };
 
-  // Utility functions
-  const $ = (sel) => document.querySelector(sel);
-  const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+  const MAX_ANALOGICOS = 2; // por controle
+  const SEM_BATERIA = ['XboxOne', 'XboxSeries']; // usam pilhas AA
 
-  function formatBRL(value) {
-    return `R$ ${Number(value || 0).toFixed(2).replace('.', ',')}`;
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+  const formatBRL = (value) => `R$ ${value.toFixed(2).replace('.', ',')}`;
+  const lados = (n) => (n === 1 ? '1 lado' : `${n} lados`);
+
+  // ---------- Preços ----------
+
+  function precoFinal(servico, modelo, quantidade) {
+    const tabela = PRECOS.finais[servico];
+    return { ...tabela.padrao, ...tabela[modelo] }[quantidade];
   }
 
-  function sanitizeNumber(value, min = 0) {
-    const num = parseInt(value, 10);
-    return Number.isFinite(num) ? Math.max(min, num) : min;
+  function maoDeObra(modelo) {
+    return PRECOS.maoDeObra[modelo] ?? PRECOS.maoDeObra.padrao;
   }
 
-  // Controller management
-  let isAddingController = false; // Prevent multiple simultaneous adds
+  // Preço dos analógicos de um controle, sempre com a mão de obra inclusa.
+  function precoAnalogicos(modelo, originais, magneticos) {
+    const final =
+      (!magneticos && precoFinal('analogicoOriginal', modelo, originais)) ||
+      (!originais && precoFinal('analogicoMagnetico', modelo, magneticos));
+    return (
+      final ||
+      maoDeObra(modelo) +
+        originais * PRECOS.pecas.analogicoOriginal +
+        magneticos * PRECOS.pecas.analogicoMagnetico
+    );
+  }
 
-  function setupQuantityButtons() {
-    // Remove old listeners and set up new ones for all buttons
-    $$('.number-btn').forEach((button) => {
-      // Clone to remove old listeners
-      const newButton = button.cloneNode(true);
-      button.parentNode.replaceChild(newButton, button);
+  // ---------- Leitura de um controle na tela ----------
 
-      newButton.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        handleQuantityButton(newButton);
-      });
+  const linha = (card, peca) => $(`[data-peca="${peca}"]`, card);
+
+  function quantidade(card, peca) {
+    const row = linha(card, peca);
+    const input = $('input[type="number"]', row);
+    if (input) return parseInt(input.value, 10) || 0;
+    return $('input[type="checkbox"]', row).checked ? 1 : 0;
+  }
+
+  function orcamentoDoControle(card) {
+    const select = $('select', card);
+    const modelo = select.value;
+    const originais = quantidade(card, 'analogicoOriginal');
+    const magneticos = quantidade(card, 'analogicoMagnetico');
+    const itens = [];
+
+    if (originais || magneticos) {
+      const nomes = [];
+      if (originais) nomes.push(`Analógico Original (${lados(originais)})`);
+      if (magneticos) nomes.push(`Analógico Magnético (${lados(magneticos)})`);
+      itens.push({ nome: nomes.join(' + '), valor: precoAnalogicos(modelo, originais, magneticos) });
+    }
+    if (quantidade(card, 'conectorCarga')) {
+      itens.push({ nome: 'Conector de Carga', valor: precoFinal('conectorCarga', modelo, 1) });
+    }
+
+    // Só cobra mão de obra se nenhum item acima já a inclui.
+    const valorMaoDeObra = itens.length ? 0 : maoDeObra(modelo);
+    if (valorMaoDeObra) itens.push({ nome: 'Mão de Obra', valor: valorMaoDeObra });
+
+    if (quantidade(card, 'membranaBotoes')) {
+      itens.push({ nome: 'Demais Botões', valor: PRECOS.pecas.membranaBotoes });
+    }
+    if (quantidade(card, 'bateria')) {
+      itens.push({ nome: 'Bateria', valor: PRECOS.pecas.bateria });
+    }
+
+    return {
+      nome: modelo ? select.options[select.selectedIndex].text : 'Modelo não informado',
+      vazio: !modelo && itens.length === 1 && valorMaoDeObra > 0,
+      itens,
+      maoDeObra: valorMaoDeObra,
+      total: itens.reduce((soma, item) => soma + item.valor, 0),
+    };
+  }
+
+  // Controles ainda em branco não contam, mas sempre sobra pelo menos um.
+  function calcularOrcamento() {
+    const todos = $$('.controller-item').map(orcamentoDoControle);
+    const preenchidos = todos.filter((controle) => !controle.vazio);
+    const controles = preenchidos.length ? preenchidos : todos.slice(0, 1);
+    const somar = (campo) => controles.reduce((soma, controle) => soma + controle[campo], 0);
+    return { controles, maoDeObra: somar('maoDeObra'), total: somar('total') };
+  }
+
+  // ---------- Tela ----------
+
+  function atualizarEtiquetas(card) {
+    const modelo = $('select', card).value;
+    // Espaço fixo dentro de cada preço, para o celular só quebrar a linha entre eles.
+    const porLado = (preco) =>
+      [1, 2].map((n) => `${lados(n)} ${formatBRL(preco(n))}`.replace(/ /g, '\u00a0')).join(' · ');
+    const etiquetas = {
+      analogicoOriginal: porLado((n) => precoAnalogicos(modelo, n, 0)),
+      analogicoMagnetico: porLado((n) => precoAnalogicos(modelo, 0, n)),
+      conectorCarga: formatBRL(precoFinal('conectorCarga', 'PS4', 1)),
+      membranaBotoes: `+ ${formatBRL(PRECOS.pecas.membranaBotoes)}`,
+      bateria: `+ ${formatBRL(PRECOS.pecas.bateria)}`,
+    };
+    Object.entries(etiquetas).forEach(([peca, texto]) => {
+      $('.preco', linha(card, peca)).textContent = texto;
     });
   }
 
-  function addController() {
-    // Prevent multiple simultaneous adds
-    if (isAddingController) return;
-    isAddingController = true;
+  function atualizarTotal() {
+    const orcamento = calcularOrcamento();
+    $('#labor-price').textContent = orcamento.maoDeObra ? formatBRL(orcamento.maoDeObra) : 'Inclusa';
 
-    const container = $('#controllers-container');
-    const template = $('#controller-template');
-    if (!container || !template) {
-      isAddingController = false;
-      return;
-    }
-
-    const newController = template.firstElementChild.cloneNode(true);
-    newController.classList.remove('hidden');
-    container.insertBefore(newController, template);
-    setupRemoveButton(newController);
-
-    // Add animation
-    newController.style.opacity = '0';
-    newController.style.transform = 'translateY(-10px)';
-    setTimeout(() => {
-      newController.style.transition = 'all 0.3s ease';
-      newController.style.opacity = '1';
-      newController.style.transform = 'translateY(0)';
-
-      // Re-enable adding after animation completes
-      setTimeout(() => {
-        isAddingController = false;
-      }, 300);
-    }, 10);
+    const total = $('#total-orcamento');
+    total.textContent = formatBRL(orcamento.total);
+    total.classList.add('pulse-animation');
+    setTimeout(() => total.classList.remove('pulse-animation'), 300);
   }
 
-  function setupRemoveButton(controllerElement) {
-    const removeBtn = controllerElement.querySelector('.remove-controller');
-    if (!removeBtn) return;
+  function definirQuantidade(card, peca, valor) {
+    const row = linha(card, peca);
+    const input = $('input[type="number"]', row);
+    if (input) input.value = valor;
+    $('input[type="checkbox"]', row).checked = valor > 0;
+  }
 
-    // Clone to remove old listeners
-    const newBtn = removeBtn.cloneNode(true);
-    removeBtn.parentNode.replaceChild(newBtn, removeBtn);
+  // Um controle só tem dois analógicos: escolher um tipo tira o que sobrar do outro.
+  function definirAnalogicos(card, peca, valor) {
+    const novo = Math.min(MAX_ANALOGICOS, Math.max(0, valor || 0));
+    const outra = peca === 'analogicoOriginal' ? 'analogicoMagnetico' : 'analogicoOriginal';
+    definirQuantidade(card, peca, novo);
+    definirQuantidade(card, outra, Math.min(quantidade(card, outra), MAX_ANALOGICOS - novo));
+  }
 
-    newBtn.addEventListener('click', function () {
-      const allControllers = $$('.controller-item:not(.hidden)');
-      if (allControllers.length > 1) {
-        // Animate removal
-        controllerElement.style.transition = 'all 0.3s ease';
-        controllerElement.style.opacity = '0';
-        controllerElement.style.transform = 'translateX(-20px)';
-        setTimeout(() => controllerElement.remove(), 300);
-      } else {
-        // Reset the last controller
-        const select = controllerElement.querySelector('select');
-        if (select) select.selectedIndex = 0;
+  function atualizarModelo(card) {
+    const select = $('select', card);
+    select.classList.toggle('selected', Boolean(select.value));
+
+    const semBateria = SEM_BATERIA.includes(select.value);
+    const bateria = linha(card, 'bateria');
+    if (semBateria) definirQuantidade(card, 'bateria', 0);
+    $('input', bateria).disabled = semBateria;
+    bateria.style.opacity = semBateria ? '0.5' : '';
+
+    const temConector = select.value === 'PS4';
+    if (!temConector) definirQuantidade(card, 'conectorCarga', 0);
+    linha(card, 'conectorCarga').hidden = !temConector;
+
+    atualizarEtiquetas(card);
+  }
+
+  function limparControle(card) {
+    $('select', card).selectedIndex = 0;
+    $$('[data-peca]', card).forEach((row) => definirQuantidade(card, row.dataset.peca, 0));
+    atualizarModelo(card);
+  }
+
+  function adicionarControle() {
+    const card = $('#controller-template').content.firstElementChild.cloneNode(true);
+
+    $('select', card).addEventListener('change', () => {
+      atualizarModelo(card);
+      atualizarTotal();
+    });
+
+    $('.remove-controller', card).addEventListener('click', () => {
+      if ($$('.controller-item').length > 1) card.remove();
+      else limparControle(card);
+      atualizarTotal();
+    });
+
+    $$('[data-peca]', card).forEach((row) => {
+      const peca = row.dataset.peca;
+      const checkbox = $('input[type="checkbox"]', row);
+      const input = $('input[type="number"]', row);
+      if (!input) {
+        checkbox.addEventListener('change', atualizarTotal);
+        return;
       }
-    });
-  }
 
-  // Parts quantity management
-  function syncCheckboxToQuantity(checkbox) {
-    const id = checkbox.id;
-    if (!id) return;
-
-    const qtyInput = $(`input[data-target="${id}"]`);
-    if (!qtyInput) return;
-
-    if (checkbox.checked) {
-      const current = sanitizeNumber(qtyInput.value, 0);
-      qtyInput.value = Math.max(1, current);
-    } else {
-      qtyInput.value = 0;
-    }
-  }
-
-  function syncQuantityToCheckbox(input) {
-    const targetId = input.getAttribute('data-target');
-    if (!targetId) return;
-
-    const checkbox = $(`#${targetId}`);
-    if (!checkbox) return;
-
-    const value = sanitizeNumber(input.value, 0);
-    checkbox.checked = value > 0;
-  }
-
-  function handleQuantityButton(button) {
-    const action = button.getAttribute('data-action');
-    const targetId = button.getAttribute('data-target');
-    const input = $(`input[data-target="${targetId}"]`);
-
-    if (!input) return;
-
-    let value = sanitizeNumber(input.value, 0);
-
-    if (action === 'increment') {
-      value++;
-    } else if (action === 'decrement' && value > 0) {
-      value--;
-    }
-
-    input.value = value;
-    syncQuantityToCheckbox(input);
-    calculateTotal();
-  }
-
-  // Check if any PS5 controller is selected
-  function hasPS5Controller() {
-    return $$('select[name="modelo[]"]').some(select => select.value === 'PS5');
-  }
-
-  // Get current labor cost based on controller selection
-  function getCurrentLaborCost() {
-    return hasPS5Controller() ? STATE.laborPS5 : STATE.baseLabor;
-  }
-
-  // Update labor display
-  function updateLaborDisplay() {
-    const laborPriceElement = $('#labor-price');
-
-    if (laborPriceElement) {
-      const currentLabor = getCurrentLaborCost();
-      laborPriceElement.textContent = formatBRL(currentLabor);
-    }
-  }
-
-  // Total calculation
-  function calculateTotal() {
-    const totalElement = $('#total-orcamento');
-    if (!totalElement) return;
-
-    let total = getCurrentLaborCost(); // Use dynamic labor cost
-
-    // Calculate parts total
-    Object.keys(STATE.prices).forEach((partId) => {
-      const checkbox = $(`#${partId}`);
-      if (!checkbox || !checkbox.checked) return;
-
-      const qtyInput = $(`input[data-target="${partId}"]`);
-      const quantity = qtyInput ? sanitizeNumber(qtyInput.value, 1) : 1;
-
-      // Ensure at least 1 if checked
-      const finalQty = Math.max(1, quantity);
-      total += STATE.prices[partId] * finalQty;
-    });
-
-    STATE.total = total;
-    totalElement.textContent = formatBRL(total);
-
-    // Add pulse animation on change
-    totalElement.classList.add('pulse-animation');
-    setTimeout(() => totalElement.classList.remove('pulse-animation'), 300);
-  }
-
-  // WhatsApp message builder
-  function buildWhatsAppMessage() {
-    const lines = ['*Orçamento para Conserto de Controle*', ''];
-
-    // Controllers
-    const selectedControllers = $$('select[name="modelo[]"]')
-      .filter(select => select.value !== '')
-      .map(select => select.options[select.selectedIndex].text);
-
-    if (selectedControllers.length > 0) {
-      lines.push(`*Controles (${selectedControllers.length}):*`);
-      selectedControllers.forEach((controller, index) => {
-        lines.push(`${index + 1}. ${controller}`);
+      const mudar = (valor) => {
+        definirAnalogicos(card, peca, valor);
+        atualizarTotal();
+      };
+      checkbox.addEventListener('change', () => mudar(checkbox.checked ? 1 : 0));
+      input.addEventListener('focus', () => input.select());
+      input.addEventListener('input', () => mudar(parseInt(input.value, 10)));
+      $$('.number-btn', row).forEach((button) => {
+        const passo = button.dataset.action === 'increment' ? 1 : -1;
+        button.addEventListener('click', () => mudar(quantidade(card, peca) + passo));
       });
-      lines.push('');
-    }
-
-    // Parts
-    const selectedParts = [];
-    Object.keys(STATE.prices).forEach((partId) => {
-      const checkbox = $(`#${partId}`);
-      if (!checkbox || !checkbox.checked) return;
-
-      const label = $(`label[for="${partId}"]`);
-      const labelText = label ? label.textContent.trim().split('R$')[0].trim() : partId;
-
-      const qtyInput = $(`input[data-target="${partId}"]`);
-      const quantity = qtyInput ? Math.max(1, sanitizeNumber(qtyInput.value, 1)) : 1;
-
-      const itemTotal = STATE.prices[partId] * quantity;
-      selectedParts.push(`• ${labelText} (${quantity}x): ${formatBRL(itemTotal)}`);
     });
 
-    if (selectedParts.length > 0) {
-      lines.push('*Peças Selecionadas:*');
-      lines.push(...selectedParts);
-      lines.push('');
-    }
-
-    lines.push(`*Mão de Obra:* ${formatBRL(getCurrentLaborCost())}`);
-    lines.push('');
-    lines.push(`*Total: ${formatBRL(STATE.total)}*`);
-    lines.push('');
-    lines.push('*Informações Adicionais:*');
-    lines.push('• Orçamento válido por 7 dias');
-    lines.push('• Pagamento à vista no ato da entrega');
-    lines.push('• Garantia de 90 dias para peças e mão de obra');
-
-    return lines.join('\n');
+    atualizarModelo(card);
+    $('#controllers-container').appendChild(card);
+    atualizarTotal();
   }
 
-  function sendToWhatsApp() {
-    // Allow sending even without controller selection
-    const message = buildWhatsAppMessage();
-    const phone = (window.WHATSAPP_NUMBER || '5512992265665').replace(/\D+/g, '');
-    const url = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+  // ---------- WhatsApp ----------
 
+  function montarMensagem() {
+    const { controles, total } = calcularOrcamento();
+    const linhas = ['*Orçamento para Conserto de Controle*', ''];
+
+    controles.forEach((controle, i) => {
+      linhas.push(`*${i + 1}. ${controle.nome}*`);
+      controle.itens.forEach((item) => linhas.push(`• ${item.nome}: ${formatBRL(item.valor)}`));
+      linhas.push('');
+    });
+
+    linhas.push(
+      `*Total: ${formatBRL(total)}*`,
+      '',
+      '*Informações Adicionais:*',
+      '• Orçamento válido por 7 dias',
+      '• Pagamento à vista no ato da entrega',
+      '• Garantia de 90 dias para peças e mão de obra'
+    );
+    return linhas.join('\n');
+  }
+
+  function enviarWhatsApp() {
+    const url = `https://wa.me/5512992265665?text=${encodeURIComponent(montarMensagem())}`;
     window.open(url, '_blank');
-    showNotification('Abrindo WhatsApp...', 'success');
+    mostrarAviso('Abrindo WhatsApp...');
   }
 
-  // Notification system
-  function showNotification(message, type = 'info') {
-    const notification = document.createElement('div');
-    notification.className = `notification notification-${type}`;
-    notification.textContent = message;
-    notification.style.cssText = `
+  function mostrarAviso(texto) {
+    const aviso = document.createElement('div');
+    aviso.textContent = texto;
+    aviso.style.cssText = `
       position: fixed;
       top: 100px;
       right: 20px;
       padding: 16px 24px;
-      background: ${type === 'success' ? '#25D366' : type === 'warning' ? '#f59e0b' : '#FF2E97'};
-      color: ${type === 'warning' ? '#17181C' : '#ffffff'};
+      background: #25D366;
+      color: #ffffff;
       border: 2px solid #17181C;
       box-shadow: 4px 4px 0 #17181C;
       font-family: 'Space Mono', monospace;
@@ -284,187 +278,40 @@
       z-index: 1000;
       animation: slideIn 0.3s ease;
     `;
-
-    document.body.appendChild(notification);
+    document.body.appendChild(aviso);
     setTimeout(() => {
-      notification.style.animation = 'slideOut 0.3s ease';
-      setTimeout(() => notification.remove(), 300);
+      aviso.style.animation = 'slideOut 0.3s ease';
+      setTimeout(() => aviso.remove(), 300);
     }, 3000);
   }
 
-  // Check if any Xbox controller (One or Series) is selected
-  function hasXboxController() {
-    return $$('select[name="modelo[]"]').some(select =>
-      select.value === 'XboxOne' || select.value === 'XboxSeries'
-    );
-  }
+  // ---------- Início ----------
 
-  // Update battery option visibility based on controller selection
-  function updateBatteryOption() {
-    const batteryCheckbox = $('#bateria');
-    const batteryContainer = batteryCheckbox ? batteryCheckbox.closest('.part-row') : null;
+  if (!$('#orcamentoForm')) return;
 
-    if (!batteryContainer) return;
-
-    if (hasXboxController()) {
-      // Disable battery option for Xbox controllers (One and Series)
-      batteryContainer.style.opacity = '0.5';
-      batteryContainer.style.pointerEvents = 'none';
-      batteryCheckbox.checked = false;
-      batteryCheckbox.disabled = true;
-
-      // Clear quantity if exists
-      const qtyInput = $('input[data-target="bateria"]');
-      if (qtyInput) qtyInput.value = 0;
-
-      calculateTotal();
-    } else {
-      // Enable battery option for other controllers (PS4, PS5, etc.)
-      batteryContainer.style.opacity = '1';
-      batteryContainer.style.pointerEvents = 'auto';
-      batteryCheckbox.disabled = false;
+  const style = document.createElement('style');
+  style.textContent = `
+    @keyframes slideIn {
+      from { transform: translateX(100%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
     }
-  }
-
-  // Event handlers
-  function wireEvents() {
-    const form = $('#orcamentoForm');
-    if (!form) return;
-
-    // Add controller button
-    const addBtn = $('#add-controller');
-    if (addBtn) {
-      addBtn.addEventListener('click', () => {
-        addController();
-        // Check battery option after adding controller
-        setTimeout(updateBatteryOption, 100);
-      });
+    @keyframes slideOut {
+      from { transform: translateX(0); opacity: 1; }
+      to { transform: translateX(100%); opacity: 0; }
     }
-
-    // Setup initial remove buttons
-    $$('.controller-item').forEach(setupRemoveButton);
-
-    // Checkbox changes
-    $$('input[type="checkbox"]').forEach((checkbox) => {
-      checkbox.addEventListener('change', () => {
-        syncCheckboxToQuantity(checkbox);
-        calculateTotal();
-      });
-    });
-
-    // Quantity inputs
-    $$('input[type="number"][data-target]').forEach((input) => {
-      input.addEventListener('input', () => {
-        input.value = sanitizeNumber(input.value, 0);
-      });
-
-      input.addEventListener('change', () => {
-        syncQuantityToCheckbox(input);
-        calculateTotal();
-      });
-    });
-
-    // Quantity buttons (+ and -) - initial setup
-    setupQuantityButtons();
-
-    // WhatsApp button
-    const whatsappBtn = $('#enviarWhatsApp');
-    if (whatsappBtn) {
-      whatsappBtn.addEventListener('click', (e) => {
-        e.preventDefault();
-        sendToWhatsApp();
-      });
+    @keyframes cardIn {
+      from { transform: translateY(-10px); opacity: 0; }
     }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+    .controller-item { animation: cardIn 0.3s ease; }
+    .pulse-animation { animation: pulse 0.3s ease; }
+  `;
+  document.head.appendChild(style);
 
-    // Controller select changes
-    $$('select[name="modelo[]"]').forEach((select) => {
-      select.addEventListener('change', () => {
-        // Add visual feedback when controller is selected
-        if (select.value) {
-          select.classList.add('selected');
-        } else {
-          select.classList.remove('selected');
-        }
-
-        // Update battery option based on controller selection
-        updateBatteryOption();
-
-        // Update labor cost display and recalculate total
-        updateLaborDisplay();
-        calculateTotal();
-      });
-    });
-  }
-
-  // Initialization
-  function init() {
-    if (STATE.initialized) return;
-
-    const form = $('#orcamentoForm');
-    if (!form) return;
-
-    STATE.initialized = true;
-
-    // Initialize checkbox-quantity sync
-    $$('input[type="checkbox"]').forEach(syncCheckboxToQuantity);
-
-    // Wire all events
-    wireEvents();
-
-    // Check battery option on initial load
-    updateBatteryOption();
-
-    // Update labor display on initial load
-    updateLaborDisplay();
-
-    // Calculate initial total
-    calculateTotal();
-
-    console.log(' JoyFix Budget Calculator initialized');
-  }
-
-  // Public API
-  window.JoyfixBudget = {
-    init,
-    calculateTotal,
-    addController,
-  };
-
-  // Backward compatibility
-  window.initOrcamentoCalculator = init;
-
-  // Auto-init
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
-
-  // Add CSS animations
-  if (!$('#calculator-animations')) {
-    const style = document.createElement('style');
-    style.id = 'calculator-animations';
-    style.textContent = `
-      @keyframes slideIn {
-        from { transform: translateX(100%); opacity: 0; }
-        to { transform: translateX(0); opacity: 1; }
-      }
-      @keyframes slideOut {
-        from { transform: translateX(0); opacity: 1; }
-        to { transform: translateX(100%); opacity: 0; }
-      }
-      .pulse-animation {
-        animation: pulse 0.3s ease;
-      }
-      @keyframes pulse {
-        0%, 100% { transform: scale(1); }
-        50% { transform: scale(1.05); }
-      }
-      #orcamentoForm select.selected {
-        border-color: var(--c-pink, #FF2E97) !important;
-        box-shadow: 3px 3px 0 var(--c-shadow, #17181C) !important;
-      }
-    `;
-    document.head.appendChild(style);
-  }
+  $('#add-controller').addEventListener('click', adicionarControle);
+  $('#enviarWhatsApp').addEventListener('click', enviarWhatsApp);
+  adicionarControle();
 })();

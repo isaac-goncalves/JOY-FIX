@@ -83,15 +83,7 @@ The JoyFix budget calculator has been completely refactored, componentized, and 
 - `setupRemoveButton()`: Configures controller removal with validation
 
 ### Pricing Structure
-```javascript
-{
-  analogicoOriginal: R$ 30,00 (each)
-  analogicoMagnetico: R$ 30,00 (each)
-  membranaBotoes: R$ 25,00
-  bateria: R$ 40,00
-  baseLabor: R$ 60,00 (always included)
-}
-```
+All prices live in the `PRECOS` object at the top of `js/orcamento-calculator.js`.
 
 ## File Changes
 
@@ -138,7 +130,8 @@ The JoyFix budget calculator has been completely refactored, componentized, and 
 
 ## Notes
 - The calculator auto-initializes when the page loads
-- All prices are configurable in the component's STATE object
+- All prices are configurable in the `PRECOS` object
+- Run `npm install` once, then `npm test`, before publishing a price change
 - The component is backward compatible with existing code
 - Dark mode is fully supported throughout
 - Animations can be disabled for accessibility if needed
